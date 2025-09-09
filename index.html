@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Espadachim vs Monstros</title>
+    <style>
+        :root {
+            --bg: #0f1720;
+            --panel: #0b1220;
+            --accent: #ffd166;
+            --muted: #9aa5b1;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        html, body {
+            height: 100%;
+            font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+            background: linear-gradient(180deg, #071023 0%, #0b1220 100%);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+        
+        .wrap {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px;
+        }
+        
+        canvas#game {
+            width: 100%;
+            max-width: 960px;
+            height: 540px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><defs><radialGradient id="ring" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="0%" stop-color="%23c9b288" stop-opacity="0.8"/><stop offset="100%" stop-color="%23885A2B" stop-opacity="0.8"/></radialGradient></defs><rect width="100%" height="100%" fill="%230d2b4a"/><ellipse cx="480" cy="270" rx="350" ry="150" fill="url(%23ring)"/><ellipse cx="480" cy="270" rx="340" ry="140" fill="%23885A2B"/><ellipse cx="480" cy="270" rx="320" ry="120" fill="%23c9b288"/></svg>');
+            border-radius: 8px;
+            box-shadow: 0 12px 40px rgba(2, 6, 23, 0.7);
+            display: block;
+        }
+        
+        /* HUD */
+        #ui {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            margin-top: 16px;
+            pointer-events: none;
+        }
+        
+        #hud {
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            pointer-events: auto;
+        }
+        
+        #hud > div {
+            background: rgba(255, 255, 255, 0.06);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        
+        #score {
+            color: var(--accent);
+        }
+        
+        .overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(3, 7, 18, 0.92);
+            color: #fff;
+            padding: 22px;
+            border-radius: 12px;
+            width: 640px;
+            max-width: 90%;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(2, 6, 23, 0.6);
+            pointer-events: auto;
+            z-index: 10;
+        }
+        
+        #menu h1 {
+            margin: 6px 0 8px;
+            color: var(--accent);
+        }
+        
+        #menu p {
+            color: var(--muted);
+            margin-bottom: 18px;
+            line-height: 1.5;
+        }
+        
+        button {
+            background: var(--accent);
+            color: #082032;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 8px;
+            transition: all 0.2s;
+        }
+        
+        button:hover {
+            background: #ffc44d;
+            transform: translateY(-2px);
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        /* mobile controls - MODIFICADO: movido para a direita */
+        .mobile-controls {
+            position: absolute;
+            right: 14px;
+            bottom: 18px;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .ctl {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            font-size: 20px;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(2, 6, 23, 0.5);
+            backdrop-filter: blur(4px);
+        }
+        
+        @media (max-width: 1000px) {
+            canvas#game {
+                height: 56vw;
+                max-height: 80vh;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <canvas id="game"></canvas>
+        
+        <div id="ui">
+            <div id="hud">
+                <div id="score">Pontos: 0</div>
+                <div id="lives">Vidas: 3</div>
+                <div id="level">Nivel: 1</div>
+            </div>
+            
+            <div id="menu" class="overlay">
+                <h1>Espadachim vs Monstros</h1>
+                <p>Use as setas ← → para andar, ↑ ou [W] ou [Espaço] para pular. Colete todas as moedas e chegue na bandeira! Cuidado com os monstros.</p>
+                <button id="startBtn">Iniciar Jogo</button>
+            </div>
+            
+            <div id="paused" class="overlay hidden">
+                <h2>Pausado</h2>
+                <button id="resumeBtn">Continuar</button>
+                <button id="restartBtn">Reiniciar</button>
+            </div>
+            
+            <div id="gameover" class="overlay hidden">
+                <h2>Game Over</h2>
+                <p id="finalScore"></p>
+                <button id="tryAgainBtn">Jogar Novamente</button>
+            </div>
+            
+            <div id="win" class="overlay hidden">
+                <h2>Você venceu o nível!</h2>
+                <button id="nextLevelBtn">Próximo Nível</button>
+            </div>
+            
+            <div id="complete" class="overlay hidden">
+                <h2>Parabéns, você venceu!</h2>
+                <p>Você completou todas as fases!</p>
+                <button id="playAgainBtn">Jogar Novamente</button>
+            </div>
+            
+            <!-- MODIFICADO: botões movidos para a direita -->
+            <div id="mobile-controls" class="mobile-controls">
+                <button id="upBtn" class="ctl">↑</button>
+                <div style="display: flex; gap: 8px;">
+                    <button id="leftBtn" class="ctl">←</button>
+                    <button id="rightBtn" class="ctl">→</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('game');
+            const ctx = canvas.getContext('2d');
+            
+            // Ajustar resolução do canvas para telas HiDPI
+            function fitCanvas() {
+                const styleW = canvas.clientWidth;
+                const styleH = canvas.clientHeight;
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = Math.round(styleW * dpr);
+                canvas.height = Math.round(styleH * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            
+            fitCanvas();
+            window.addEventListener('resize', fitCanvas);
+            
+            // Elementos de UI
+            const menu = document.getElementById('menu');
+            const startBtn = document.getElementById('startBtn');
+            const pausedMenu = document.getElementById('paused');
+            const resumeBtn = document.getElementById('resumeBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const gameover = document.getElementById('gameover');
+            const tryAgainBtn = document.getElementById('tryAgainBtn');
+            const finalScore = document.getElementById('finalScore');
+            const hudScore = document.getElementById('score');
+            const hudLives = document.getElementById('lives');
+            const hudLevel = document.getElementById('level');
+            const winMenu = document.getElementById('win');
+            const nextLevelBtn = document.getElementById('nextLevelBtn');
+            const completeMenu = document.getElementById('complete');
+            const playAgainBtn = document.getElementById('playAgainBtn');
+            
+            // Controles mobile
+            const leftBtn = document.getElementById('leftBtn');
+            const rightBtn = document.getElementById('rightBtn');
+            const upBtn = document.getElementById('upBtn');
+            
+            // Estado do jogo
+            let state = 'menu'; // 'menu', 'playing', 'paused', 'gameover', 'win', 'complete'
+            let lastTime = 0;
+            let keys = {};
+            let touchControls = { left: false, right: false, up: false };
+            
+            // Escala do mundo (coordenadas virtuais)
+            const W = 960, H = 540;
+            
+            // Configuração do jogador
+            const player = {
+                x: 60, y: 0, w: 40, h: 48,
+                vx: 0, vy: 0, speed: 280, jump: 520, grounded: false,
+                lives: 3,
+                invulnerable: 0
+            };
+            
+            let levelIndex = 0;
+            let score = 0;
+            
+            // Níveis do jogo - MODIFICADO: novos níveis com barris
+            const levels = [
+                {
+                    platforms: [
+                        {x: 0, y: 500, w: 960, h: 40},
+                        {x: 180, y: 420, w: 140, h: 18},
+                        {x: 360, y: 340, w: 140, h: 18},
+                        {x: 580, y: 420, w: 200, h: 18},
+                        {x: 780, y: 300, w: 120, h: 18},
+                        {x: 500, y: 250, w: 100, h: 18}
+                    ],
+                    coins: [
+                        {x: 220, y: 380},
+                        {x: 400, y: 300},
+                        {x: 820, y: 260},
+                        {x: 550, y: 220}
+                    ],
+                    enemies: [
+                        {x: 480, y: 460, w: 36, h: 36, dir: -1, range: 140, speed: 90},
+                        {x: 700, y: 380, w: 36, h: 36, dir: 1, range: 80, speed: 90}
+                    ],
+                    obstacles: [
+                        {x: 300, y: 460, w: 40, h: 40},
+                        {x: 600, y: 380, w: 40, h: 40}
+                    ],
+                    flag: {x: 900, y: 456, w: 28, h: 44},
+                    gravity: 1500
+                },
+                {
+                    platforms: [
+                        {x: 0, y: 500, w: 960, h: 40},
+                        {x: 120, y: 420, w: 120, h: 18},
+                        {x: 260, y: 340, w: 120, h: 18},
+                        {x: 420, y: 260, w: 120, h: 18},
+                        {x: 580, y: 180, w: 120, h: 18},
+                        {x: 760, y: 300, w: 160, h: 18},
+                        {x: 600, y: 400, w: 100, h: 18}
+                    ],
+                    coins: [
+                        {x: 160, y: 380},
+                        {x: 420, y: 220},
+                        {x: 820, y: 260},
+                        {x: 620, y: 140},
+                        {x: 650, y: 370}
+                    ],
+                    enemies: [
+                        {x: 320, y: 300, w: 36, h: 36, dir: 1, range: 160, speed: 100},
+                        {x: 650, y: 270, w: 36, h: 36, dir: -1, range: 120, speed: 100}
+                    ],
+                    obstacles: [
+                        {x: 200, y: 460, w: 40, h: 40},
+                        {x: 400, y: 380, w: 40, h: 40},
+                        {x: 800, y: 260, w: 40, h: 40}
+                    ],
+                    flag: {x: 880, y: 116, w: 28, h: 44},
+                    gravity: 1600
+                },
+                {
+                    platforms: [
+                        {x: 0, y: 500, w: 960, h: 40},
+                        {x: 120, y: 420, w: 120, h: 18},
+                        {x: 260, y: 340, w: 120, h: 18},
+                        {x: 430, y: 420, w: 120, h: 18},
+                        {x: 600, y: 320, w: 120, h: 18},
+                        {x: 760, y: 240, w: 120, h: 18},
+                        {x: 350, y: 200, w: 100, h: 18},
+                        {x: 200, y: 300, w: 80, h: 18}
+                    ],
+                    coins: [
+                        {x: 150, y: 380},
+                        {x: 280, y: 300},
+                        {x: 480, y: 380},
+                        {x: 630, y: 280},
+                        {x: 820, y: 200},
+                        {x: 400, y: 170}
+                    ],
+                    enemies: [
+                        {x: 360, y: 300, w: 36, h: 36, dir: 1, range: 200, speed: 110},
+                        {x: 520, y: 380, w: 36, h: 36, dir: -1, range: 100, speed: 110},
+                        {x: 740, y: 200, w: 36, h: 36, dir: 1, range: 120, speed: 120}
+                    ],
+                    obstacles: [
+                        {x: 300, y: 460, w: 40, h: 40},
+                        {x: 500, y: 380, w: 40, h: 40},
+                        {x: 700, y: 260, w: 40, h: 40},
+                        {x: 400, y: 160, w: 40, h: 40}
+                    ],
+                    flag: {x: 900, y: 196, w: 28, h: 44},
+                    gravity: 1700
+                }
+            ];
+            
+            let world = null; // Armazena o estado atual do nível
+            
+            // Funções auxiliares
+            function rectsOverlap(a, b) {
+                return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+            }
+            
+            function startLevel(idx) {
+                levelIndex = idx;
+                const template = levels[idx];
+                world = {
+                    platforms: template.platforms.map(p => ({...p})),
+                    coins: template.coins.map(s => ({...s, collected: false})),
+                    enemies: template.enemies.map(e => ({
+                        x: e.x, y: e.y, w: e.w, h: e.h, 
+                        dir: e.dir, range: e.range, 
+                        startX: e.x, speed: e.speed,
+                        dead: false
+                    })),
+                    obstacles: template.obstacles.map(o => ({...o})),
+                    flag: {...template.flag},
+                    gravity: template.gravity
+                };
+                
+                // Posiciona o jogador no início
+                player.x = 60;
+                player.y = 420;
+                player.vx = 0;
+                player.vy = 0;
+                player.grounded = false;
+                player.invulnerable = 0;
+                
+                hudLevel.textContent = `Nivel: ${levelIndex + 1}`;
+                updateHUD();
+            }
+            
+            function updateHUD() {
+                hudScore.textContent = `Pontos: ${score}`;
+                hudLives.textContent = `Vidas: ${player.lives}`;
+            }
+            
+            // Manipulação de entrada
+            window.addEventListener('keydown', (e) => {
+                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'w', 'a', 's', 'd', 'W', 'A', 'D'].includes(e.key)) {
+                    e.preventDefault();
+                }
+                keys[e.key] = true;
+                
+                if (state === 'playing' && e.key === 'Escape') {
+                    togglePause();
+                }
+            });
+            
+            window.addEventListener('keyup', (e) => {
+                keys[e.key] = false;
+            });
+            
+            // Manipuladores de botões mobile
+            leftBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                touchControls.left = true;
+            });
+            
+            leftBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                touchControls.left = false;
+            });
+            
+            rightBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                touchControls.right = true;
+            });
+            
+            rightBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                touchControls.right = false;
+            });
+            
+            upBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                touchControls.up = true;
+                setTimeout(() => {
+                    touchControls.up = false;
+                }, 150);
+            });
+            
+            // Botões de UI
+            startBtn.addEventListener('click', () => {
+                menu.classList.add('hidden');
+                state = 'playing';
+                score = 0;
+                player.lives = 3;
+                startLevel(0);
+                lastTime = performance.now();
+                loop(lastTime);
+            });
+            
+            resumeBtn.addEventListener('click', () => {
+                pausedMenu.classList.add('hidden');
+                state = 'playing';
+                lastTime = performance.now();
+                loop(lastTime);
+            });
+            
+            restartBtn.addEventListener('click', () => {
+                pausedMenu.classList.add('hidden');
+                state = 'playing';
+                score = 0;
+                player.lives = 3;
+                startLevel(0);
+                lastTime = performance.now();
+                loop(lastTime);
+            });
+            
+            tryAgainBtn.addEventListener('click', () => {
+                gameover.classList.add('hidden');
+                menu.classList.add('hidden');
+                state = 'playing';
+                score = 0;
+                player.lives = 3;
+                startLevel(0);
+                lastTime = performance.now();
+                loop(lastTime);
+            });
+            
+            nextLevelBtn.addEventListener('click', () => {
+                winMenu.classList.add('hidden');
+                
+                if (levelIndex + 1 < levels.length) {
+                    startLevel(levelIndex + 1);
+                    state = 'playing';
+                    lastTime = performance.now();
+                    loop(lastTime);
+                } else {
+                    // Vitória em todos os níveis
+                    state = 'complete';
+                    completeMenu.classList.remove('hidden');
+                }
+            });
+            
+            playAgainBtn.addEventListener('click', () => {
+                completeMenu.classList.add('hidden');
+                state = 'playing';
+                score = 0;
+                player.lives = 3;
+                startLevel(0);
+                lastTime = performance.now();
+                loop(lastTime);
+            });
+            
+            function togglePause() {
+                if (state === 'playing') {
+                    state = 'paused';
+                    pausedMenu.classList.remove('hidden');
+                } else if (state === 'paused') {
+                    pausedMenu.classList.add('hidden');
+                    state = 'playing';
+                    lastTime = performance.now();
+                    loop(lastTime);
+                }
+            }
+            
+            // Loop principal
+            function loop(now) {
+                if (state !== 'playing') return;
+                
+                const dt = Math.min(1/30, (now - lastTime) / 1000);
+                lastTime = now;
+                
+                update(dt);
+                render();
+                
+                requestAnimationFrame(loop);
+            }
+            
+            // Atualiza física, inimigos, colisões
+            function update(dt) {
+                // Reduz tempo de invulnerabilidade
+                if (player.invulnerable > 0) {
+                    player.invulnerable -= dt;
+                }
+                
+                // Resolve entrada
+                const left = keys['ArrowLeft'] || keys['a'] || keys['A'] || touchControls.left;
+                const right = keys['ArrowRight'] || keys['d'] || keys['D'] || touchControls.right;
+                const jumpKey = keys['ArrowUp'] || keys['w'] || keys['W'] || keys[' '] || touchControls.up;
+                
+                // Movimento horizontal
+                if (left && !right) player.vx = -player.speed;
+                else if (right && !left) player.vx = player.speed;
+                else player.vx = 0;
+                
+                // Gravidade
+                player.vy += world.gravity * dt;
+                
+                // Pulo (apenas se estiver no chão)
+                if (jumpKey && player.grounded) {
+                    player.vy = -player.jump;
+                    player.grounded = false;
+                }
+                
+                // Integração
+                player.x += player.vx * dt;
+                player.y += player.vy * dt;
+                
+                // Colisões com o mundo (plataformas) - sistema melhorado
+                player.grounded = false;
+                
+                for (let p of world.platforms) {
+                    // Verifica se há sobreposição
+                    if (player.x < p.x + p.w && player.x + player.w > p.x && 
+                        player.y < p.y + p.h && player.y + player.h > p.y) {
+                        
+                        // Calcula a sobreposição em cada eixo
+                        const overlapX = Math.min(player.x + player.w - p.x, p.x + p.w - player.x);
+                        const overlapY = Math.min(player.y + player.h - p.y, p.y + p.h - player.y);
+                        
+                        // Resolve pelo eixo de menor penetração
+                        if (overlapX < overlapY) {
+                            // Colisão horizontal
+                            if (player.vx > 0) {
+                                player.x = p.x - player.w;
+                            } else if (player.vx < 0) {
+                                player.x = p.x + p.w;
+                            }
+                        } else {
+                            // Colisão vertical
+                            if (player.vy > 0) {
+                                player.y = p.y - player.h;
+                                player.vy = 0;
+                                player.grounded = true;
+                            } else if (player.vy < 0) {
+                                player.y = p.y + p.h;
+                                player.vy = 0;
+                            }
+                        }
+                    }
+                }
+                
+                // Colisão com barris (obstáculos)
+                for (let o of world.obstacles) {
+                    if (rectsOverlap(player, o)) {
+                        // Calcula a sobreposição em cada eixo
+                        const overlapX = Math.min(player.x + player.w - o.x, o.x + o.w - player.x);
+                        const overlapY = Math.min(player.y + player.h - o.y, o.y + o.h - player.y);
+                        
+                        // Resolve pelo eixo de menor penetração
+                        if (overlapX < overlapY) {
+                            // Colisão horizontal
+                            if (player.vx > 0) {
+                                player.x = o.x - player.w;
+                            } else if (player.vx < 0) {
+                                player.x = o.x + o.w;
+                            }
+                        } else {
+                            // Colisão vertical
+                            if (player.vy > 0) {
+                                player.y = o.y - player.h;
+                                player.vy = 0;
+                                player.grounded = true;
+                            } else if (player.vy < 0) {
+                                player.y = o.y + o.h;
+                                player.vy = 0;
+                            }
+                        }
+                    }
+                }
+                
+                // Mantém dentro do mundo horizontalmente
+                if (player.x < 0) player.x = 0;
+                if (player.x + player.w > W) player.x = W - player.w;
+                
+                // Cair abaixo da tela = perde vida
+                if (player.y > H + 200) {
+                    loseLife();
+                }
+                
+                // Coleta moedas
+                for (let c of world.coins) {
+                    if (!c.collected && rectsOverlap(player, {x: c.x - 10, y: c.y - 10, w: 20, h: 20})) {
+                        c.collected = true;
+                        score += 100;
+                        updateHUD();
+                    }
+                }
+                
+                // Movimento e colisão de inimigos
+                for (let e of world.enemies) {
+                    e.x += e.dir * e.speed * dt;
+                    if (Math.abs(e.x - e.startX) > e.range) e.dir *= -1;
+                    
+                    // Colisão com o jogador - MODIFICADO: perde vida apenas ao encostar
+                    if (rectsOverlap(player, e) && player.invulnerable <= 0) {
+                        // Fere o jogador
+                        loseLife();
+                    }
+                }
+                
+                // Chegou na bandeira?
+                if (rectsOverlap(player, world.flag)) {
+                    // Se todas as moedas foram coletadas => vitória no nível
+                    const all = world.coins.every(c => c.collected);
+                    if (all) {
+                        // Vitória no nível
+                        state = 'win';
+                        winMenu.classList.remove('hidden');
+                    } else {
+                        // Pequeno empurrão para trás
+                        player.vx = 0;
+                        player.vy = -200;
+                    }
+                }
+            }
+            
+            function loseLife() {
+                if (player.invulnerable > 0) return;
+                
+                player.lives -= 1;
+                player.invulnerable = 2; // 2 segundos de invulnerabilidade
+                updateHUD();
+                
+                if (player.lives <= 0) {
+                    // Game over
+                    state = 'gameover';
+                    gameover.classList.remove("hidden");
+                    finalScore.textContent = `Pontuação: ${score}`;
+                } else {
+                    // Ressurgir no início do nível
+                    player.x = 60;
+                    player.y = 0;
+                    player.vx = 0;
+                    player.vy = 0;
+                }
+            }
+            
+            // Renderização
+            function render() {
+                // Limpa o fundo (céu)
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Escala coordenadas virtuais para o canvas
+                const cw = canvas.clientWidth, ch = canvas.clientHeight;
+                
+                // Desenha o mundo escalado para o canvas
+                ctx.save();
+                const sx = cw / W, sy = ch / H;
+                ctx.scale(sx, sy);
+                
+                // Desenha plataformas
+                for (let p of world.platforms) {
+                    roundedRect(ctx, p.x, p.y, p.w, p.h, 4, '#885A2B', '#6b4019');
+                }
+                
+                // Desenha moedas
+                for (let c of world.coins) {
+                    if (!c.collected) drawCoin(ctx, c.x, c.y);
+                }
+                
+                // Desenha inimigos (monstros verdes)
+                for (let e of world.enemies) {
+                    drawMonster(ctx, e.x, e.y, e.w, e.h);
+                }
+                
+                // Desenha barris (obstáculos)
+                for (let o of world.obstacles) {
+                    drawBarrel(ctx, o.x, o.y, o.w, o.h);
+                }
+                
+                // Desenha bandeira
+                drawFlag(ctx, world.flag.x, world.flag.y, world.flag.w, world.flag.h);
+                
+                // Desenha jogador (espadachim)
+                if (player.invulnerable <= 0 || Math.floor(player.invulnerable * 10) % 2 === 0) {
+                    drawSwordsman(ctx, player.x, player.y, player.w, player.h);
+                }
+                
+                ctx.restore();
+            }
+            
+            // Funções auxiliares de desenho
+            function roundedRect(ctx, x, y, w, h, r, fill, stroke) {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + w, y, x + w, y + h, r);
+                ctx.arcTo(x + w, y + h, x, y + h, r);
+                ctx.arcTo(x, y + h, x, y, r);
+                ctx.arcTo(x, y, x + w, y, r);
+                ctx.closePath();
+                
+                if (fill) {
+                    ctx.fillStyle = fill;
+                    ctx.fill();
+                }
+                
+                if (stroke) {
+                    ctx.strokeStyle = stroke;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+            
+            function drawCoin(ctx, cx, cy) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                
+                // Moeda dourada
+                ctx.beginPath();
+                ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffd700';
+                ctx.fill();
+                ctx.strokeStyle = '#d4af37';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Detalhe interno
+                ctx.beginPath();
+                ctx.arc(0, 0, 6, 0, Math.PI * 2);
+                ctx.strokeStyle = '#d4af37';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+            
+            function drawMonster(ctx, x, y, w, h) {
+                ctx.save();
+                ctx.translate(x + w/2, y + h/2);
+                
+                // Corpo (monstro verde)
+                ctx.fillStyle = '#2e7d32';
+                ctx.fillRect(-w/2, -h/2, w, h);
+                
+                // Garras
+                ctx.fillStyle = '#795548';
+                ctx.fillRect(-w/2 - 5, -h/4, 5, 10);
+                ctx.fillRect(w/2, -h/4, 5, 10);
+                
+                // Olhos
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(-w/4, -h/4, w/5, h/5);
+                ctx.fillRect(w/8, -h/4, w/5, h/5);
+                
+                // Pupilas
+                ctx.fillStyle = '#000';
+                ctx.fillRect(-w/4 + 2, -h/4 + 2, 4, 4);
+                ctx.fillRect(w/8 + 2, -h/4 + 2, 4, 4);
+                
+                // Boca com dentes
+                ctx.fillStyle = '#d32f2f';
+                ctx.fillRect(-w/4, h/4, w/2, h/6);
+                
+                ctx.fillStyle = '#fff';
+                for (let i = -2; i <= 2; i++) {
+                    ctx.fillRect(i * (w/10), h/4, 3, h/6);
+                }
+                
+                ctx.restore();
+            }
+            
+            function drawBarrel(ctx, x, y, w, h) {
+                ctx.save();
+                
+                // Corpo do barril
+                ctx.fillStyle = '#5d4037';
+                ctx.fillRect(x, y, w, h);
+                
+                // Aros do barril
+                ctx.strokeStyle = '#4e342e';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x, y + h/3);
+                ctx.lineTo(x + w, y + h/3);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(x, y + 2*h/3);
+                ctx.lineTo(x + w, y + 2*h/3);
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+            
+            function drawFlag(ctx, x, y, w, h) {
+                ctx.save();
+                
+                // Mastro
+                ctx.fillStyle = '#795548';
+                ctx.fillRect(x - 4, y - h, 4, h + 8);
+                
+                // Bandeira
+                ctx.fillStyle = '#1b5e20';
+                ctx.beginPath();
+                ctx.moveTo(x, y - h + 8);
+                ctx.lineTo(x + w, y - h/2);
+                ctx.lineTo(x, y - h/4);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            function drawSwordsman(ctx, x, y, w, h) {
+                ctx.save();
+                ctx.translate(x, y);
+                
+                // Corpo (armadura azul)
+                ctx.fillStyle = '#1565c0';
+                ctx.fillRect(0, 0, w, h);
+                
+                // Capacete
+                ctx.fillStyle = '#0d47a1';
+                ctx.fillRect(5, 0, w - 10, 15);
+                
+                // Visor do capacete
+                ctx.fillStyle = '#000';
+                ctx.fillRect(12, 5, w - 24, 5);
+                
+                // Espada
+                ctx.fillStyle = '#bdbdbd';
+                ctx.fillRect(w - 5, h/4, 15, 5);
+                ctx.fillRect(w + 8, h/4 - 5, 5, 15);
+                
+                // Detalhes da armadura
+                ctx.fillStyle = '#bbdefb';
+                ctx.fillRect(5, 15, w - 10, 5);
+                ctx.fillRect(5, 25, w - 10, 5);
+                
+                ctx.restore();
+            }
+            
+            // Inicialização
+            menu.classList.remove('hidden');
+            hudLevel.textContent = 'Nivel: -';
+            hudScore.textContent = 'Pontos: 0';
+            hudLives.textContent = `Vidas: ${player.lives}`;
+            
+            // Pausa suave com teclado (P)
+            window.addEventListener('keydown', e => {
+                if (e.key === 'p' || e.key === 'P') {
+                    if (state === 'playing') {
+                        state = 'paused';
+                        pausedMenu.classList.remove('hidden');
+                    } else if (state === 'paused') {
+                        pausedMenu.classList.add('hidden');
+                        state = 'playing';
+                        lastTime = performance.now();
+                        loop(lastTime);
+                    }
+                }
+            });
+            
+            // Se o usuário clicar no canvas enquanto estiver no menu, inicia (conveniência)
+            canvas.addEventListener('click', () => {
+                if (state === 'menu') startBtn.click();
+            });
+            
+            // Desenha uma "splash screen" inicial simples enquanto espera
+            function drawSplash() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                const cw = canvas.clientWidth, ch = canvas.clientHeight;
+                
+                ctx.save();
+                const sx = cw / W, sy = ch / H;
+                ctx.scale(sx, sy);
+                
+                const g = ctx.createLinearGradient(0, 0, 0, H);
+                g.addColorStop(0, '#87ceeb');
+                g.addColorStop(1, '#bfe9ff');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, W, H);
+                
+                ctx.fillStyle = '#fff';
+                ctx.font = '28px sans-serif';
+                ctx.fillText('Clique em Iniciar para jogar', 300, 280);
+                
+                ctx.restore();
+            }
+            
+            drawSplash();
+        });
+    </script>
+</body>
+</html>
